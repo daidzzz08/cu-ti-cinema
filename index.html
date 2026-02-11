@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Rạp Phim Cu Tí - Neon Edition</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <!-- Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Tailwind -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- HLS Player -->
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Outfit', 'sans-serif'] },
+                    colors: {
+                        // High Contrast Palette
+                        bg: {
+                            main: '#020617', // Slate 950 - Very dark blue/black
+                            card: '#0f172a', // Slate 900
+                            input: '#1e293b', // Slate 800
+                        },
+                        text: {
+                            main: '#f8fafc', // Slate 50 - Almost white
+                            muted: '#94a3b8', // Slate 400 - Readable gray
+                        },
+                        brand: {
+                            from: '#f59e0b', // Amber 500
+                            to: '#ef4444',   // Red 500
+                            accent: '#3b82f6' // Blue 500
+                        }
+                    },
+                    animation: {
+                        'spin-slow': 'spin 3s linear infinite',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { background-color: theme('colors.bg.main'); color: theme('colors.text.main'); }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 99px; }
+        
+        /* Glass Effect */
+        .glass-nav { 
+            background: rgba(2, 6, 23, 0.85); 
+            backdrop-filter: blur(12px); 
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        
+        /* Text Gradient */
+        .text-gradient {
+            background: linear-gradient(to right, #f59e0b, #ef4444);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Mobile Optimization */
+        .mobile-touch-target { min-height: 44px; min-width: 44px; }
+        
+        /* Hide search clear button */
+        input[type="search"]::-webkit-search-decoration,
+        input[type="search"]::-webkit-search-cancel-button,
+        input[type="search"]::-webkit-search-results-button,
+        input[type="search"]::-webkit-search-results-decoration { display: none; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col pb-16 md:pb-0">
+
+    <!-- Header -->
+    <header class="fixed top-0 w-full z-50 glass-nav transition-all duration-300">
+        <div class="container mx-auto px-4 h-16 flex items-center justify-between gap-4">
+            <!-- Brand -->
+            <a href="#home" class="flex items-center gap-2 group flex-shrink-0" onclick="app.loadHome()">
+                <div class="relative w-10 h-10 flex items-center justify-center bg-slate-800 rounded-xl overflow-hidden group-hover:scale-105 transition">
+                    <div class="absolute inset-0 bg-gradient-to-br from-brand-from to-brand-to opacity-20 group-hover:opacity-100 transition duration-500"></div>
+                    <i data-lucide="clapperboard" class="w-6 h-6 text-orange-500 group-hover:text-white relative z-10 transition"></i>
+                </div>
+                <div class="hidden md:block">
+                    <h1 class="font-extrabold text-2xl tracking-tighter leading-none text-gradient">CU TÍ</h1>
+                    <span class="text-[10px] font-bold tracking-[0.2em] text-slate-500 uppercase block">Cinema</span>
+                </div>
+            </a>
+
+            <!-- Search Bar (Responsive) -->
+            <div class="flex-grow max-w-xl relative group">
+                <div class="absolute inset-y-0 left-3 flex items-center pointer-events-none">
+                    <i data-lucide="search" class="w-5 h-5 text-slate-500 group-focus-within:text-orange-500 transition"></i>
+                </div>
+                <input type="search" id="searchInput" 
+                    placeholder="Tìm tên phim..." 
+                    class="w-full bg-bg-input text-white border border-slate-700/50 rounded-full py-2.5 pl-10 pr-10 focus:outline-none focus:border-orange-500/50 focus:ring-1 focus:ring-orange-500/50 transition-all placeholder:text-slate-600 shadow-lg shadow-black/20 text-sm md:text-base"
+                    onkeypress="if(event.key === 'Enter') app.search(this.value)">
+                <button onclick="document.getElementById('searchInput').value = ''; app.loadHome()" 
+                    class="absolute inset-y-0 right-3 flex items-center text-slate-500 hover:text-white cursor-pointer mobile-touch-target">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Desktop Actions -->
+            <div class="hidden md:flex items-center gap-3">
+                <button onclick="app.loadFavorites()" class="p-2 rounded-full hover:bg-slate-800 transition text-slate-400 hover:text-red-500 tooltip-container relative">
+                    <i data-lucide="heart" class="w-6 h-6"></i>
+                    <span id="favDot" class="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full hidden"></span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Mobile Bottom Nav -->
+    <nav class="md:hidden fixed bottom-0 left-0 w-full bg-bg-main border-t border-slate-800 z-50 pb-safe">
+        <div class="flex justify-around items-center h-16">
+            <button onclick="app.loadHome()" class="flex flex-col items-center gap-1 text-slate-400 hover:text-orange-500 p-2">
+                <i data-lucide="home" class="w-6 h-6"></i>
+                <span class="text-[10px] font-medium">Trang chủ</span>
+            </button>
+            <button onclick="app.loadFavorites()" class="flex flex-col items-center gap-1 text-slate-400 hover:text-red-500 p-2 relative">
+                <i data-lucide="heart" class="w-6 h-6"></i>
+                <span id="favDotMobile" class="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full hidden"></span>
+                <span class="text-[10px] font-medium">Yêu thích</span>
+            </button>
+            <button onclick="app.loadHistory()" class="flex flex-col items-center gap-1 text-slate-400 hover:text-blue-500 p-2">
+                <i data-lucide="clock" class="w-6 h-6"></i>
+                <span class="text-[10px] font-medium">Lịch sử</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="flex-grow pt-20 px-4 container mx-auto" id="app">
+        <!-- Content injected here -->
+    </main>
+
+    <!-- Loading Overlay -->
+    <div id="loading" class="fixed inset-0 bg-bg-main/80 backdrop-blur-sm z-[60] hidden flex-col items-center justify-center">
+        <div class="relative w-16 h-16">
+            <div class="absolute inset-0 border-4 border-slate-800 rounded-full"></div>
+            <div class="absolute inset-0 border-4 border-t-orange-500 rounded-full animate-spin"></div>
+        </div>
+        <p class="mt-4 text-orange-500 font-semibold tracking-wide animate-pulse">ĐANG TẢI DỮ LIỆU...</p>
+    </div>
+
+    <!-- Notification -->
+    <div id="toast" class="fixed top-20 right-4 z-[70] translate-x-full transition-transform duration-300">
+        <div class="bg-slate-800 border-l-4 border-orange-500 text-white px-4 py-3 rounded shadow-2xl flex items-center gap-3 min-w-[200px]">
+            <i id="toastIcon" data-lucide="check-circle" class="text-orange-500 w-5 h-5"></i>
+            <span id="toastMsg" class="text-sm font-medium">Thông báo</span>
+        </div>
+    </div>
+
+    <script>
+        const CONFIG = {
+            API_BASE: 'https://ophim1.com',
+            IMG_BASE: 'https://img.ophim.live/uploads/movies/',
+            DEFAULT_THUMB: 'https://placehold.co/300x450/0f172a/475569?text=No+Poster',
+            KEYS: { FAV: 'cuti_favs_v2', HIST: 'cuti_hist_v2' }
+        };
+
+        class Store {
+            static get(key) { try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; } }
+            static set(key, val) { localStorage.setItem(key, JSON.stringify(val)); UI.updateIndicators(); }
+            
+            static toggleFav(movie) {
+                let list = this.get(CONFIG.KEYS.FAV);
+                const exists = list.find(m => m.slug === movie.slug);
+                if (exists) {
+                    list = list.filter(m => m.slug !== movie.slug);
+                    UI.showToast('Đã xóa khỏi yêu thích', 'trash-2');
+                } else {
+                    list.unshift({ slug: movie.slug, name: movie.name, thumb_url: movie.thumb_url, year: movie.year });
+                    UI.showToast('Đã thêm vào yêu thích', 'heart');
+                }
+                this.set(CONFIG.KEYS.FAV, list);
+                return !exists; // return new state (true=isFav)
+            }
+            
+            static addHistory(movie, epName) {
+                let list = this.get(CONFIG.KEYS.HIST);
+                list = list.filter(m => m.slug !== movie.slug);
+                list.unshift({ 
+                    slug: movie.slug, name: movie.name, thumb_url: movie.thumb_url, 
+                    last_ep: epName, time: new Date().toISOString() 
+                });
+                if(list.length > 20) list.pop();
+                this.set(CONFIG.KEYS.HIST, list);
+            }
+            static isFav(slug) { return this.get(CONFIG.KEYS.FAV).some(m => m.slug === slug); }
+        }
+
+        class UI {
+            static showLoading(show) {
+                document.getElementById('loading').style.display = show ? 'flex' : 'none';
+            }
+
+            static showToast(msg, icon) {
+                const toast = document.getElementById('toast');
+                document.getElementById('toastMsg').innerText = msg;
+                // Simple icon update logic (needs re-render for Lucide)
+                toast.classList.remove('translate-x-full');
+                setTimeout(() => toast.classList.add('translate-x-full'), 2000);
+            }
+
+            static updateIndicators() {
+                const hasFav = Store.get(CONFIG.KEYS.FAV).length > 0;
+                document.getElementById('favDot').style.display = hasFav ? 'block' : 'none';
+                document.getElementById('favDotMobile').style.display = hasFav ? 'block' : 'none';
+            }
+
+            static renderGrid(title, items, isHistory = false) {
+                const html = `
+                    <div class="animate-fade-in pb-10">
+                        <div class="flex items-center gap-3 mb-6">
+                            <div class="w-1 h-8 bg-gradient-to-b from-brand-from to-brand-to rounded-full"></div>
+                            <h2 class="text-xl md:text-2xl font-bold text-white uppercase tracking-wide">${title}</h2>
+                        </div>
+                        
+                        ${items.length === 0 ? '<div class="text-center py-20 text-slate-500">Không có dữ liệu phim.</div>' : ''}
+                        
+                        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 md:gap-6">
+                            ${items.map(m => {
+                                const thumb = m.thumb_url.includes('http') ? m.thumb_url : CONFIG.IMG_BASE + m.thumb_url;
+                                return `
+                                <div onclick="app.loadDetail('${m.slug}')" 
+                                     class="group relative bg-bg-card rounded-lg overflow-hidden cursor-pointer shadow-lg hover:shadow-orange-500/20 transition duration-300 border border-slate-800 hover:border-orange-500/50">
+                                    <div class="aspect-[2/3] relative overflow-hidden">
+                                        <img src="${thumb}" onerror="this.src='${CONFIG.DEFAULT_THUMB}'" 
+                                             class="w-full h-full object-cover transform group-hover:scale-110 transition duration-700">
+                                        
+                                        <!-- Hover Overlay -->
+                                        <div class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition flex items-center justify-center backdrop-blur-[2px]">
+                                            <div class="w-12 h-12 rounded-full bg-orange-600 flex items-center justify-center shadow-lg transform scale-0 group-hover:scale-100 transition duration-300 delay-100">
+                                                <i data-lucide="play" class="fill-white text-white ml-1"></i>
+                                            </div>
+                                        </div>
+                                        
+                                        <!-- Badges -->
+                                        <div class="absolute top-2 left-2 bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-sm">
+                                            ${m.lang || 'Vietsub'}
+                                        </div>
+                                        ${isHistory ? `<div class="absolute bottom-0 inset-x-0 bg-blue-600 text-white text-[10px] text-center font-bold py-1">Đang xem: ${m.last_ep}</div>` : ''}
+                                    </div>
+                                    
+                                    <div class="p-3">
+                                        <h3 class="text-sm font-semibold text-slate-200 truncate group-hover:text-orange-400 transition">${m.name}</h3>
+                                        <div class="flex items-center justify-between mt-1 text-xs text-slate-500">
+                                            <span class="truncate max-w-[70%]">${m.origin_name || m.slug}</span>
+                                            <span>${m.year || ''}</span>
+                                        </div>
+                                    </div>
+                                </div>`;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+                document.getElementById('app').innerHTML = html;
+                lucide.createIcons();
+            }
+
+            static renderDetail(movie, episodes) {
+                const poster = movie.poster_url.includes('http') ? movie.poster_url : CONFIG.IMG_BASE + movie.poster_url;
+                const thumb = movie.thumb_url.includes('http') ? movie.thumb_url : CONFIG.IMG_BASE + movie.thumb_url;
+                const isFav = Store.isFav(movie.slug);
+
+                const html = `
+                    <div class="animate-fade-in -mt-4 md:-mt-8">
+                        <!-- Backdrop -->
+                        <div class="relative h-[300px] md:h-[500px] w-full overflow-hidden">
+                            <div class="absolute inset-0 bg-cover bg-center" style="background-image: url('${poster}'); filter: blur(20px) brightness(0.4);"></div>
+                            <div class="absolute inset-0 bg-gradient-to-t from-bg-main via-bg-main/80 to-transparent"></div>
+                        </div>
+
+                        <!-- Info Container -->
+                        <div class="relative z-10 container mx-auto px-4 -mt-32 md:-mt-60 flex flex-col md:flex-row gap-8 pb-10">
+                            <!-- Poster -->
+                            <div class="w-40 md:w-72 flex-shrink-0 mx-auto md:mx-0 shadow-[0_0_50px_rgba(0,0,0,0.5)] rounded-lg overflow-hidden border border-slate-700">
+                                <img src="${thumb}" class="w-full h-auto object-cover" onerror="this.src='${CONFIG.DEFAULT_THUMB}'">
+                                <button id="btnFav" onclick="app.toggleFav('${movie.slug}')" 
+                                    class="w-full py-3 flex items-center justify-center gap-2 font-bold transition text-sm md:text-base ${isFav ? 'bg-red-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">
+                                    <i data-lucide="heart" class="${isFav ? 'fill-white' : ''}"></i> 
+                                    <span>${isFav ? 'Đã thích' : 'Yêu thích'}</span>
+                                </button>
+                            </div>
+
+                            <!-- Details -->
+                            <div class="flex-1 text-center md:text-left space-y-4">
+                                <h1 class="text-3xl md:text-5xl font-extrabold text-white leading-tight">${movie.name}</h1>
+                                <p class="text-lg md:text-2xl text-slate-400 font-light">${movie.origin_name}</p>
+                                
+                                <div class="flex flex-wrap justify-center md:justify-start gap-2 my-4">
+                                    <span class="badge bg-orange-600 text-white px-2 py-1 rounded text-xs font-bold">${movie.quality || 'HD'}</span>
+                                    <span class="badge border border-slate-600 text-slate-300 px-2 py-1 rounded text-xs">${movie.year}</span>
+                                    <span class="badge border border-slate-600 text-slate-300 px-2 py-1 rounded text-xs">${movie.time}</span>
+                                    <span class="badge border border-slate-600 text-slate-300 px-2 py-1 rounded text-xs">${movie.country?.[0]?.name || 'N/A'}</span>
+                                </div>
+
+                                <div class="bg-slate-900/50 p-4 rounded-xl border border-slate-800 text-sm md:text-base text-slate-300 leading-relaxed max-h-40 overflow-y-auto">
+                                    ${movie.content}
+                                </div>
+
+                                <div class="pt-6">
+                                    <h3 class="text-white font-bold mb-4 flex items-center justify-center md:justify-start gap-2">
+                                        <i data-lucide="play-circle" class="text-orange-500"></i> CHỌN TẬP PHIM
+                                    </h3>
+                                    <div class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2 max-h-60 overflow-y-auto p-1">
+                                        ${episodes.length > 0 && episodes[0].server_data ? 
+                                            episodes[0].server_data.map(ep => `
+                                                <button onclick="app.play('${movie.slug}', '${ep.name}')" 
+                                                    class="py-2 rounded bg-slate-800 hover:bg-orange-600 hover:text-white border border-slate-700 text-slate-300 transition text-sm font-medium">
+                                                    ${ep.name}
+                                                </button>
+                                            `).join('') 
+                                            : '<p class="col-span-full text-red-500">Chưa có tập phim nào.</p>'
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('app').innerHTML = html;
+                lucide.createIcons();
+                // Store current movie data for toggle logic
+                window.currentMovie = movie; 
+            }
+
+            static renderPlayer(movie, epName, link, allEps) {
+                const html = `
+                    <div class="max-w-7xl mx-auto animate-fade-in pb-10">
+                        <!-- Navigation -->
+                        <div class="flex items-center gap-2 mb-4 text-sm text-slate-400">
+                            <button onclick="app.loadDetail('${movie.slug}')" class="hover:text-white flex items-center gap-1"><i data-lucide="chevron-left"></i> Quay lại</button>
+                            <span class="text-slate-600">|</span>
+                            <h2 class="text-white truncate font-bold text-lg">${movie.name} - Tập ${epName}</h2>
+                        </div>
+
+                        <!-- Player Frame -->
+                        <div class="relative w-full aspect-video bg-black rounded-xl overflow-hidden shadow-2xl border border-slate-800 group">
+                            <video id="videoPlayer" controls autoplay class="w-full h-full"></video>
+                        </div>
+
+                        <!-- Episode List Below Player -->
+                        <div class="mt-8">
+                            <h3 class="text-white font-bold mb-4 border-l-4 border-orange-500 pl-3">DANH SÁCH TẬP</h3>
+                            <div class="flex flex-wrap gap-2">
+                                ${allEps.map(ep => `
+                                    <button onclick="app.play('${movie.slug}', '${ep.name}')" 
+                                        class="min-w-[50px] py-2 px-3 rounded text-sm font-medium transition
+                                        ${ep.name == epName ? 'bg-orange-600 text-white shadow-lg shadow-orange-600/30' : 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white'}">
+                                        ${ep.name}
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('app').innerHTML = html;
+                lucide.createIcons();
+
+                const video = document.getElementById('videoPlayer');
+                if (Hls.isSupported()) {
+                    const hls = new Hls();
+                    hls.loadSource(link);
+                    hls.attachMedia(video);
+                } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                    video.src = link;
+                }
+            }
+        }
+
+        class App {
+            constructor() {
+                this.init();
+            }
+
+            init() {
+                UI.updateIndicators();
+                // Handle Back/Forward browser buttons
+                window.onpopstate = () => this.handleRoute(); 
+                this.handleRoute();
+            }
+
+            // Router simplified (Direct calls instead of hash listener for better control)
+            handleRoute() {
+                // If simple hash routing is preferred
+                const hash = window.location.hash;
+                if(!hash || hash === '#home') this.loadHome();
+            }
+
+            async fetchAPI(endpoint) {
+                UI.showLoading(true);
+                try {
+                    const res = await fetch(`${CONFIG.API_BASE}${endpoint}`);
+                    const json = await res.json();
+                    UI.showLoading(false);
+                    return json;
+                } catch (e) {
+                    UI.showLoading(false);
+                    UI.showToast('Lỗi kết nối Server', 'wifi-off');
+                    return null;
+                }
+            }
+
+            async loadHome() {
+                window.location.hash = 'home';
+                const data = await this.fetchAPI('/danh-sach/phim-moi-cap-nhat?page=1');
+                if (data) UI.renderGrid('PHIM MỚI CẬP NHẬT', data.items);
+            }
+
+            async search(keyword) {
+                if (!keyword.trim()) return;
+                window.scrollTo(0,0);
+                UI.showLoading(true);
+                
+                // FIXED: Use Search API instead of List Filter
+                // Note: OPhim search endpoint structure might vary (v1/api/tim-kiem or similar)
+                // Using generic search endpoint from their docs
+                try {
+                    // Cố gắng gọi API tìm kiếm trực tiếp
+                    const res = await fetch(`${CONFIG.API_BASE}/v1/api/tim-kiem?keyword=${keyword}`);
+                    const data = await res.json();
+                    
+                    UI.showLoading(false);
+                    
+                    // Normalize data: Search API thường trả về data.data.items hoặc data.items
+                    const items = data.data?.items || data.items || [];
+                    
+                    if (items.length > 0) {
+                        // Mapper: Search API might return slightly different field names
+                        const mappedItems = items.map(i => ({
+                            slug: i.slug,
+                            name: i.name,
+                            thumb_url: i.thumb_url,
+                            origin_name: i.origin_name,
+                            year: i.year,
+                            lang: i.lang,
+                            last_ep: i.episode_current || 'N/A'
+                        }));
+                        UI.renderGrid(`KẾT QUẢ: "${keyword}"`, mappedItems);
+                    } else {
+                        UI.renderGrid(`KHÔNG TÌM THẤY: "${keyword}"`, []);
+                    }
+                } catch (e) {
+                    // Fallback nếu Search API lỗi CORS: Fetch trang chủ và lọc (chỉ mang tính chống cháy)
+                    console.log("Search API error, fallback local filter");
+                    const data = await this.fetchAPI('/danh-sach/phim-moi-cap-nhat?page=1');
+                    const filtered = data.items.filter(m => m.name.toLowerCase().includes(keyword.toLowerCase()));
+                    UI.renderGrid(`KẾT QUẢ (Local): "${keyword}"`, filtered);
+                    UI.showToast('Search Server bận, đang tìm cục bộ', 'alert-circle');
+                }
+            }
+
+            async loadDetail(slug) {
+                window.location.hash = `movie/${slug}`;
+                const data = await this.fetchAPI(`/phim/${slug}`);
+                if (data && data.movie) {
+                    UI.renderDetail(data.movie, data.episodes);
+                    window.scrollTo(0,0);
+                }
+            }
+
+            async play(slug, epName) {
+                const data = await this.fetchAPI(`/phim/${slug}`);
+                if (!data) return;
+                
+                const server = data.episodes[0]?.server_data;
+                const ep = server.find(e => e.name == epName) || server[0];
+                
+                Store.addHistory(data.movie, ep.name);
+                UI.renderPlayer(data.movie, ep.name, ep.link_m3u8, server);
+                window.scrollTo(0,0);
+            }
+
+            toggleFav(slug) {
+                if (!window.currentMovie) return;
+                const isFav = Store.toggleFav(window.currentMovie);
+                
+                // Update Button UI immediately
+                const btn = document.getElementById('btnFav');
+                if(btn) {
+                    btn.className = `w-full py-3 flex items-center justify-center gap-2 font-bold transition text-sm md:text-base ${isFav ? 'bg-red-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`;
+                    btn.innerHTML = `<i data-lucide="heart" class="${isFav ? 'fill-white' : ''}"></i> <span>${isFav ? 'Đã thích' : 'Yêu thích'}</span>`;
+                    lucide.createIcons();
+                }
+            }
+
+            loadFavorites() {
+                UI.renderGrid('TỦ PHIM YÊU THÍCH', Store.get(CONFIG.KEYS.FAV));
+            }
+            
+            loadHistory() {
+                UI.renderGrid('LỊCH SỬ ĐÃ XEM', Store.get(CONFIG.KEYS.HIST), true);
+            }
+        }
+
+        const app = new App();
+    </script>
+</body>
+</html>
